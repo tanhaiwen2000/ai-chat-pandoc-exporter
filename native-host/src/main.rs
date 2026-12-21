@@ -114,7 +114,8 @@ fn run_conversion(req: Request) -> Result<String, String> {
     let mut cmd = Command::new(&pandoc_bin);
     cmd.arg(&temp_md)
         .arg("-f")
-        .arg("markdown+tex_math_dollars+tex_math_single_backslash+pipe_tables+raw_html")
+        // 修改后
+        .arg("markdown-yaml_metadata_block+tex_math_dollars+tex_math_single_backslash+pipe_tables+raw_html")
         .arg("-t")
         .arg("docx")
         .arg("-o")
