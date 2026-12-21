@@ -7,6 +7,7 @@ function createTurndown(): TurndownService {
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
     bulletListMarker: '-',
+    hr: '***',
   });
   td.use(gfm);
   return td;
@@ -143,12 +144,12 @@ export function buildConversationMarkdown(): { title: string; markdown: string }
     '',
     `> 导出时间：${new Date().toLocaleString()} | 来源：${location.href}`,
     '',
-    '---',
+    '***',
     '',
   ].join('\n');
 
   return {
     title,
-    markdown: header + blocks.join('\n\n---\n\n') + '\n',
+    markdown: header + blocks.join('\n\n***\n\n') + '\n',
   };
 }
