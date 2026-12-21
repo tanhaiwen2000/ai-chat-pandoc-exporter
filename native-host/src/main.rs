@@ -21,6 +21,45 @@ fn default_table_style() -> String {
     "grid".to_string()
 }
 
+// [新增] 支持在 exe 同目录放 config.json 自定义保存路径，默认保存到桌面
+#[derive(Deserialize)]
+struct HostConfig {
+    #[serde(rename = "outputDir")]
+    output_dir: Option<String>,
+}
+
+fn resolve_output_dir(exe_dir: &Path) -> PathBuf {
+    let config_path = exe_dir.join("config.json");
+    if let Ok(text) = fs::read_to_string(&config_path) {
+        if let Ok(cfg) = serde_json::from_str::<HostConfig>(&text) {
+            if let Some(dir) = cfg.output_dir {
+                let trimmed = dir.trim();
+                if !trimmed.is_empty() {
+                    if trimmed.eq_ignore_ascii_case("desktop") {
+                        if let Some(p) = dirs::desktop_dir() {
+                            return p;
+                        }
+                    } else if trimmed.eq_ignore_ascii_case("downloads") {
+                        if let Some(p) = dirs::download_dir() {
+                            return p;
+                        }
+                    } else {
+                        let custom = PathBuf::from(trimmed);
+                        let _ = fs::create_dir_all(&custom);
+                        if custom.is_dir() {
+                            return custom;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    dirs::desktop_dir()
+        .or_else(dirs::download_dir)
+        .unwrap_or_else(env::temp_dir)
+}
+
 #[derive(Serialize)]
 struct Response {
     ok: bool,
@@ -105,17 +144,16 @@ fn run_conversion(req: Request) -> Result<String, String> {
     let temp_md = env::temp_dir().join(format!("ai_chat_{}_{}.md", safe_name, ts));
     fs::write(&temp_md, req.markdown.as_bytes()).map_err(|e| format!("写入临时 MD 失败: {}", e))?;
 
-    let out_dir = dirs::download_dir()
-        .or_else(dirs::desktop_dir)
-        .unwrap_or_else(env::temp_dir);
+    // [修改] 改为优先读取 config.json，未配置时默认存到桌面
+    let out_dir = resolve_output_dir(&exe_dir);
     let out_docx = out_dir.join(format!("{}_{}.docx", safe_name, ts));
 
     let pandoc_bin = find_pandoc();
     let mut cmd = Command::new(&pandoc_bin);
     cmd.arg(&temp_md)
         .arg("-f")
-        // 修改后
-        .arg("markdown-yaml_metadata_block+tex_math_dollars+tex_math_single_backslash+pipe_tables+raw_html")
+        // [修改] 关闭 YAML 元数据与简易表格误判，修复 Q1 细长假表格
+        .arg("markdown-yaml_metadata_block-simple_tables-multiline_tables+tex_math_dollars+tex_math_single_backslash+pipe_tables+raw_html")
         .arg("-t")
         .arg("docx")
         .arg("-o")
