@@ -1,0 +1,47 @@
+name: Build AI Chat Pandoc Exporter
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build Edge Extension
+        working-directory: extension
+        run: |
+          npm install
+          npm run build
+          cd dist && zip -r ../../edge-extension.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-extension
+          path: edge-extension.zip
+
+  build-native-host:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Windows Native Host
+        working-directory: native-host
+        run: cargo build --release
+      - name: Package Native Host Bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-host\filters | Out-Null
+          Copy-Item native-host\target\release\ai-chat-pandoc-host.exe dist-host\
+          Copy-Item pandoc\filters\polish.lua dist-host\filters\
+          Copy-Item scripts\install.ps1 dist-host\
+          Copy-Item scripts\install.bat dist-host\
+          Compress-Archive -Path dist-host\* -DestinationPath windows-native-host.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-host
+          path: windows-native-host.zip
